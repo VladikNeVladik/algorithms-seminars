@@ -1,0 +1,4 @@
+INSERT "aaa"
+INSERT "aab"
+FOUND 0
+FOUND 1
