@@ -68,6 +68,8 @@ BRANCH_NODE* branch_node_init(PATRICIA_TRIE* trie, uint32_t index)
     {
         node->next[i] = INVALID_NODE;
     }
+
+    return node;
 }
 
 void trie_init(PATRICIA_TRIE* trie)
@@ -103,7 +105,7 @@ uint16_t* trie_append_branch_chain(
         *prevNext = nodeIndex;
 
         // Помечаем новый узел как промежуточный.
-        BRANCH_NODE* branch = branch_node_init(trie);
+        BRANCH_NODE* branch = branch_node_init(trie, nodeIndex);
         branch->flags = FLAGS_TYPE_BRANCH;
         
         uint8_t nibble = nibble_get(nibbles, current + i);
@@ -193,9 +195,18 @@ void trie_insert(PATRICIA_TRIE* trie, uint8_t* nibbles, uint16_t size, uint64_t 
 
             // Номер полубайта в рамках узла.
             uint8_t matchedNibbles = 0;
-            uint8_t expectedNibble = 0xFF;
-            uint8_t searchedNibble = 0xFF;
-            for (; matchedNibbles < length && current < size; ++matchedNibbles, ++current)
+            uint8_t expectedNibble = 0;
+            uint8_t searchedNibble = 0;
+            if (length > 0)
+            {
+                expectedNibble = nibble_get(leaf->nibbles, 0);
+            }
+            if (current < size)
+            {
+                searchedNibble = nibble_get(nibbles, current);
+            }
+
+            while (matchedNibbles < length && current < size)
             {
                 expectedNibble = nibble_get(leaf->nibbles, matchedNibbles);
                 searchedNibble = nibble_get(nibbles, current);
@@ -217,7 +228,8 @@ void trie_insert(PATRICIA_TRIE* trie, uint8_t* nibbles, uint16_t size, uint64_t 
                 return;
             }
 
-            // Переносим начало листового узла в цепочку узлов ветвления (возможно, пустую).
+            // Переносим начало листового узла в цепочку узлов ветвления
+            // (возможно, пустую).
             prevNext = trie_append_branch_chain(
                 trie, leaf->nibbles, length, 0, prevNext, matchedNibbles);
 
@@ -241,18 +253,23 @@ void trie_insert(PATRICIA_TRIE* trie, uint8_t* nibbles, uint16_t size, uint64_t 
                     trie, nibbles, size, current + 1, &searchedChain, value);
             }
 
-            // Создаём узел ветвления.
-            uint16_t branchIndex = trie_alloc_node(trie);
-            // Устаналиваем указатель на следующий узел у предыдущего узла.
-            *prevNext = branchIndex;
+            uint16_t searchedChain;
+            if (current < size)
+            {
+                // Создаём searched-цепочку (возможно, из пустого листового узла).
+                trie_append_branch_leaf_chain(
+                    trie, nibbles, size, current + 1, &searchedChain, value);
+            }
 
-            // Помечаем новый узел как промежуточный.
-            BRANCH_NODE* branch = branch_node_init(trie);
+            // Устаналиваем указатель на следующий узел у предыдущего узла.
+            *prevNext = nodeIndex;
+            // Помечаем текущий узел как промежуточный.
+            BRANCH_NODE* branch = branch_node_init(trie, nodeIndex);
             branch->flags = FLAGS_TYPE_BRANCH;
 
             if (length > matchedNibbles)
             {
-                branch->value = value;
+                branch->next[expectedNibble] = expectedChain;
             }
             else
             {
@@ -262,28 +279,17 @@ void trie_insert(PATRICIA_TRIE* trie, uint8_t* nibbles, uint16_t size, uint64_t 
 
             }
 
-            branch->next[expectedNibble] = nodeIndex;
-            // Сдвигаем полубайты листового узла.
-            for (uint16_t i = 0; i < length - matchedNibbles; ++i)
+            if (current < size)
             {
                 branch->value = value;
                 branch->flags |= FLAGS_VALUE_VALID;
             }
-            leaf->flags = matchedNibbles & FLAGS_LENGTH;
 
-            // Запрашиваем отложенную запись индекса следующего узла в массиве узлов.
-            prevNext = &branch->next[searchedNibble];
-            // Добавляем цепочку с вставляемым узлом.
-            trie_append_branch_leaf_chain(trie, nibbles, size, current + 1, prevNext, value);
-
-            // Все полубайты искомого слова совпали.
-            // Обновляем значение листового узла.
-            leaf->value = value;
-            return true;
+            return;
         }
         else
         {   // Текущий узел - ветвление.
-            BRANCH_NODE* branch = (BRANCH_NODE*) nodePtr;
+            BRANCH_NODE* branch = (BRANCH_NODE*) node;
 
             if (current == size)
             {   
@@ -302,7 +308,7 @@ void trie_insert(PATRICIA_TRIE* trie, uint8_t* nibbles, uint16_t size, uint64_t 
             { // Интересующая нас ветвь не существует в префиксном дереве.
                 // Добавляем цепочку с листовым узлом.
                 trie_append_branch_leaf_chain(trie, nibbles, size, current + 1, prevNext, value);
-                return true;
+                return;
             }
 
             // Переходим к следующему узлу.

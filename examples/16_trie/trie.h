@@ -50,7 +50,7 @@ typedef struct
 } PATRICIA_TRIE;
 
 void trie_init(PATRICIA_TRIE* trie);
-bool trie_insert(PATRICIA_TRIE* trie, uint8_t* nibbles, uint16_t size, uint64_t value);
+void trie_insert(PATRICIA_TRIE* trie, uint8_t* nibbles, uint16_t size, uint64_t value);
 bool trie_search(PATRICIA_TRIE* trie, uint8_t* nibbles, uint16_t size, uint64_t* value);
 void trie_print(PATRICIA_TRIE* trie);
 
