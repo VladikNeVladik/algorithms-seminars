@@ -44,6 +44,7 @@ int main(void)
 		{
 			printf("INSERT \"%s\"\n", input);
 			trie_insert(&trie, input, len * 2U, i);
+			++i;
 		}
 
 		// trie_print(&trie);

@@ -187,24 +187,13 @@ void trie_insert(PATRICIA_TRIE* trie, uint8_t* nibbles, uint16_t size, uint64_t 
 
             // Кол-во полубайт в узле.
             uint8_t length = leaf->flags & FLAGS_LENGTH;
+            // Значение в узле.
+            uint64_t leafValue = leaf->value;
 
             // Номер полубайта в рамках узла.
             uint8_t matchedNibbles = 0;
             uint8_t expectedNibble = 0;
             uint8_t searchedNibble = 0;
-
-            // Номер полубайта в рамках узла.
-            uint8_t matchedNibbles = 0;
-            uint8_t expectedNibble = 0;
-            uint8_t searchedNibble = 0;
-            if (length > 0)
-            {
-                expectedNibble = nibble_get(leaf->nibbles, 0);
-            }
-            if (current < size)
-            {
-                searchedNibble = nibble_get(nibbles, current);
-            }
 
             while (matchedNibbles < length && current < size)
             {
@@ -253,14 +242,6 @@ void trie_insert(PATRICIA_TRIE* trie, uint8_t* nibbles, uint16_t size, uint64_t 
                     trie, nibbles, size, current + 1, &searchedChain, value);
             }
 
-            uint16_t searchedChain;
-            if (current < size)
-            {
-                // Создаём searched-цепочку (возможно, из пустого листового узла).
-                trie_append_branch_leaf_chain(
-                    trie, nibbles, size, current + 1, &searchedChain, value);
-            }
-
             // Устаналиваем указатель на следующий узел у предыдущего узла.
             *prevNext = nodeIndex;
             // Помечаем текущий узел как промежуточный.
@@ -277,9 +258,11 @@ void trie_insert(PATRICIA_TRIE* trie, uint8_t* nibbles, uint16_t size, uint64_t 
                 branch->flags |= FLAGS_VALUE_VALID;
             }
 
-            }
-
             if (current < size)
+            {
+                branch->next[searchedNibble] = searchedChain;
+            }
+            else
             {
                 branch->value = value;
                 branch->flags |= FLAGS_VALUE_VALID;
